@@ -1,0 +1,88 @@
+<!DOCTYPE html> <!-- Déclare un document HTML5 -->
+<html lang="fr"> <!-- Racine du document ; langue française -->
+<head> <!-- En-tête : métadonnées et feuilles de style, rien d'affiché ici -->
+  <meta charset="utf-8"> <!-- Encodage UTF-8 : accents corrects -->
+  <meta name="viewport" content="width=device-width, initial-scale=1"> <!-- Adapte la page aux écrans mobiles -->
+  <title>AgriParcelles</title> <!-- Titre de l'onglet du navigateur -->
+
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"> <!-- Styles de base de Leaflet (carte, contrôles, popups) -->
+  <!-- Styles de Geoman (barre d'outils de dessin) -->
+  <link rel="stylesheet"
+        href="https://unpkg.com/@geoman-io/leaflet-geoman-free@2.17.0/dist/leaflet-geoman.css">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}"> <!-- Ton CSS ; chargé en dernier pour pouvoir surcharger les styles des bibliothèques ; url_for = syntaxe Flask/Jinja -->
+</head> <!-- Fin de l'en-tête -->
+<body> <!-- Corps de la page -->
+  <div id="map"></div> <!-- Conteneur de la carte Leaflet (L.map("map") dans carte.js) ; sa hauteur doit être définie en CSS -->
+
+  <div id="panneau"> <!-- Panneau de contrôle (superposé à la carte via le CSS) -->
+    <h1>AgriParcelles</h1> <!-- Titre de l'application -->
+    <button id="btn-maroc">Vue Maroc</button> <!-- Recentre la carte sur le Maroc (carte.js) -->
+    <button id="btn-zone">Vue zone</button> <!-- Zoome sur la zone d'étude Doukkala (carte.js) -->
+    <fieldset id="bloc-selection"> <!-- Groupe : sélection d'une parcelle -->
+      <legend>Sélectionner une parcelle</legend> <!-- Titre du groupe -->
+      <label for="select-parcelle">Parcelle :</label> <!-- Label lié à la liste ci-dessous (for = id) : un clic dessus active la liste -->
+      <select id="select-parcelle"></select> <!-- Liste des parcelles, remplie par liste.js -->
+      <label for="filtre-culture">Filtre culture :</label> <!-- Label de la liste des cultures -->
+      <select id="filtre-culture"></select> <!-- Filtre par culture, rempli par liste.js -->
+      <button id="btn-selection">Choisir sur la carte</button> <!-- Active le mode sélection par clic (selection.js) -->
+    </fieldset> <!-- Fin du groupe de sélection -->
+
+    <fieldset id="bloc-zone"> <!-- Groupe : zone d'étude -->
+      <legend>Zone d'étude</legend> <!-- Titre du groupe -->
+      <label for="select-zone">Doukkala (Z4) :</label> <!-- Label de la liste d'affichage -->
+      <select id="select-zone"> <!-- Liste utilisée par carte.js pour afficher/masquer le cercle -->
+        <option value="afficher">Afficher</option> <!-- Valeur testée dans le JS : "afficher" -->
+        <option value="masquer">Masquer</option> <!-- Valeur testée dans le JS : "masquer" -->
+      </select> <!-- Fin de la liste -->
+    </fieldset> <!-- Fin du groupe de la zone -->
+
+    <fieldset id="bloc-coords"> <!-- Groupe : recherche par coordonnées -->
+      <legend>Aller à des coordonnées (WGS84)</legend> <!-- Titre ; WGS84 = système GPS standard (degrés) -->
+      <label>Longitude (X) : <!-- Label englobant le champ (pas besoin de for) -->
+        <input type="text" id="champ-x" placeholder="-8.43000" size="12"> <!-- Champ texte (et non number) pour accepter la virgule ; placeholder = exemple grisé ; size = largeur -->
+      </label><br> <!-- Fin du label ; saut de ligne -->
+      <label>Latitude (Y) : <!-- Label du second champ -->
+        <input type="text" id="champ-y" placeholder="32.65000" size="12"> <!-- Champ latitude -->
+      </label><br> <!-- Fin du label ; saut de ligne -->
+      <button id="btn-aller">Aller</button> <!-- Lance la recherche (coords.js) -->
+      <div id="msg-coords" class="erreur"></div> <!-- Messages d'erreur de validation, remplis par coords.js -->
+    </fieldset> <!-- Fin du groupe des coordonnées -->
+
+   
+    <button id="btn-nouvelle">Nouvelle parcelle</button> <!-- Lance la digitalisation d'une parcelle (digitalisation.js) -->
+
+    <form id="form-parcelle" hidden> <!-- Formulaire de saisie, masqué jusqu'à la fin du dessin du polygone -->
+      <label>N° parcelle <input id="f-num" required></label> <!-- Numéro de parcelle (obligatoire) -->
+      <label>Agriculteur <input id="f-agri" required></label> <!-- Nom de l'agriculteur (obligatoire) -->
+      <label>Culture <!-- Label englobant la liste de cultures -->
+        <select id="f-culture" required> <!-- Liste des cultures (obligatoire) -->
+          <option>Blé dur</option><option>Blé tendre</option><option>Orge</option> <!-- Céréales ; sans value, la valeur envoyée est le texte -->
+          <option>Maïs</option><option>Betterave sucrière</option><option>Olivier</option> <!-- Maïs, betterave, olivier -->
+          <option>Agrumes</option><option>Maraîchage</option><option>Luzerne</option> <!-- Agrumes, maraîchage, luzerne -->
+          <option>Jachère</option><option>Autre</option> <!-- Jachère et choix par défaut "Autre" ; liste identique à celle du prompt de modification (carte.js) -->
+        </select> <!-- Fin de la liste -->
+      </label> <!-- Fin du label -->
+      <label>Superficie (ha) <input id="f-surf" readonly></label> <!-- Superficie calculée par le serveur ; readonly = non modifiable à la main -->
+      <label>Production (t) <input id="f-prod" type="number" min="0" step="any" required></label> <!-- Production en tonnes : nombre positif, décimales acceptées (step="any") -->
+      <p id="f-msg" style="color:red"></p> <!-- Message d'erreur du formulaire, en rouge (style en ligne) -->
+      <button type="submit">Enregistrer</button> <!-- Soumet le formulaire (envoi à /api/parcelles) -->
+      <button type="button" id="f-annuler">Annuler</button> <!-- Annule le dessin ; type="button" : ne soumet pas -->
+    </form> <!-- Fin du formulaire -->
+  </div> <!-- Fin du panneau de contrôle -->
+
+  <div id="coords-curseur">Lat : — | Lon : —</div> <!-- Affiche les coordonnées sous le curseur (mis à jour par carte.js) -->
+  <div id="legende-ndvi" hidden> <!-- Légende NDVI, masquée jusqu'à l'affichage d'une image NDVI -->
+    NDVI <!-- Titre de la légende -->
+    <div class="barre-ndvi"></div> <!-- Barre de dégradé de couleurs (définie en CSS) -->
+    <div class="grad-ndvi"><span>0</span><span>0,4</span><span>0,8+</span></div> <!-- Graduations sous la barre : 0, 0,4, 0,8 et plus -->
+  </div> <!-- Fin de la légende -->
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script> <!-- Charge Leaflet : crée l'objet global "L" -->
+  <script src="https://unpkg.com/@geoman-io/leaflet-geoman-free@2.17.0/dist/leaflet-geoman.min.js"></script> <!-- Charge Geoman : ajoute map.pm (doit venir après Leaflet) -->
+  <script src="{{ url_for('static', filename='js/carte.js') }}"></script> <!-- 1er : crée map, fonds, coucheParcelles, coucheZone, controleCouches, selectZone -->
+  <script src="{{ url_for('static', filename='js/coords.js') }}"></script> <!-- Recherche par coordonnées (utilise map et les fonds) -->
+  <script src="{{ url_for('static', filename='js/digitalisation.js') }}"></script> <!-- Dessin de nouvelles parcelles (utilise coucheZone, selectZone, coucheParcelles) -->
+  <script src="{{ url_for('static', filename='js/selection.js') }}"></script> <!-- Mode sélection et fenêtre NDVI : définit parcelleSelectionnee et ouvrirFenetreNdvi -->
+  <script src="{{ url_for('static', filename='js/liste.js') }}"></script> <!-- Dernier : listes déroulantes, car il utilise ce que définit selection.js -->
+</body> <!-- Fin du corps -->
+</html> <!-- Fin du document -->

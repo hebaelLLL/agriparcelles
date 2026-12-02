@@ -1,0 +1,28 @@
+<!DOCTYPE html> <!-- Déclare un document HTML5 -->
+<html lang="fr"> <!-- Racine du document ; langue française -->
+<head> <!-- En-tête : métadonnées et ressources, rien d'affiché ici -->
+  <meta charset="utf-8"> <!-- Encodage UTF-8 : accents corrects -->
+  <title>NDVI</title> <!-- Titre du document (peu visible : la page s'affiche dans la fenêtre flottante/iframe) -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script> <!-- Charge Chart.js ; pas d'adaptateur de dates ici car ndvi.js utilise des étiquettes texte et non un axe temporel -->
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}"> <!-- Feuille de style commune ; url_for = syntaxe Flask/Jinja -->
+</head> <!-- Fin de l'en-tête -->
+<body class="page-ndvi"> <!-- Corps de la page ; la classe permet un style propre à cette page -->
+  <form id="form-ndvi"> <!-- Formulaire ; son id est utilisé par ndvi.js (événement submit) -->
+    <label>Parcelle <input id="n-num" readonly></label> <!-- Numéro de parcelle rempli par le JS depuis l'URL (?num=) ; readonly = non modifiable -->
+    <label>Date de début <input id="n-debut" type="date" required></label> <!-- Date de début de la période (obligatoire) -->
+    <label>Date de fin <input id="n-fin" type="date" required></label> <!-- Date de fin de la période (obligatoire) -->
+    <button id="n-btn" type="submit">Calculer le NDVI</button> <!-- Soumet le formulaire ; désactivé par le JS pendant le calcul -->
+  </form> <!-- Fin du formulaire -->
+  <p id="n-chargement" hidden>Calcul en cours…</p> <!-- Message de chargement, masqué par défaut ; affiché par le JS pendant la requête -->
+  <p id="n-erreur" class="erreur"></p> <!-- Zone des messages d'erreur, vide au départ -->
+  <div id="n-resultat" hidden> <!-- Bloc des résultats chiffrés, masqué jusqu'à la réponse du serveur -->
+    <p>NDVI moyen : <b id="r-ndvi"></b></p> <!-- Valeur du NDVI moyen (en gras), remplie par le JS -->
+    <p>Images utilisées : <b id="r-nb"></b></p> <!-- Nombre d'images satellite utilisées -->
+    <p id="r-interp"></p> <!-- Interprétation en texte (ex. "Végétation dense") -->
+  </div> <!-- Fin du bloc des résultats -->
+  <div id="n-courbe" hidden> <!-- Bloc du graphique, masqué tant qu'il n'y a pas de série à tracer -->
+    <canvas id="ndviChart"></canvas> <!-- Surface de dessin du graphique NDVI max / moyen / min -->
+  </div> <!-- Fin du bloc du graphique -->
+  <script src="{{ url_for('static', filename='js/ndvi.js') }}"></script> <!-- Charge ndvi.js en fin de body, après la création des éléments et après Chart.js -->
+</body> <!-- Fin du corps -->
+</html> <!-- Fin du document -->

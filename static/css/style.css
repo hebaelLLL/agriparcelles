@@ -1,0 +1,117 @@
+/* =====================================================
+   STYLE DE L'APPLICATION (version condensée, commentée ligne par ligne)
+   Lecture : chaque ligne est une règle ; le commentaire à droite explique
+   chaque propriété dans l'ordre (propriété : effet · propriété : effet).
+   Syntaxe : sélecteur { propriété: valeur; }  -> le sélecteur désigne les éléments
+   concernés (#id, .classe, balise), les propriétés décrivent leur apparence.
+   ===================================================== */
+
+/* ---------- VARIABLES COMMUNES (utilisables partout avec var(--nom)) ---------- */
+:root {                                                   /* :root = la page entière ; on y déclare les variables */
+    --vert: #2e6b34;          /* couleur principale */
+    --vert-fonce: #245429;    /* version foncée : survol des boutons, titres */
+    --vert-clair: #eaf3e8;    /* version claire : fonds légers */
+    --jaune: #ffd800;         /* jaune d'accent */
+    --texte: #222;            /* couleur du texte courant */
+    --gris: #666;             /* couleur des textes secondaires */
+    --bordure: #cfd8cf;       /* couleur des bordures de champs et de cartes */
+    --erreur: #c0392b;        /* rouge des messages d'erreur */
+    --rayon: 6px;             /* arrondi standard des coins */
+    --ombre: 0 2px 8px rgba(0,0,0,.30);   /* ombre portée : décalage x y, flou, noir à 30 % */
+    --police: "Segoe UI", Arial, sans-serif;   /* police, avec repli si indisponible */
+}
+
+html, body { margin: 0; height: 100%; font-family: var(--police); color: var(--texte); }   /* margin : aucune marge · height : toute la hauteur de la fenêtre · font-family : police commune · color : couleur du texte */
+#map { position: absolute; inset: 0; }                    /* position absolute : sort du flux · inset 0 : collé aux 4 bords -> la carte Leaflet remplit l'écran */
+[hidden] { display: none !important; }                    /* display none : élément masqué · !important : prioritaire sur toute autre règle */
+
+/* ---------- PANNEAUX FLOTTANTS SUR LA CARTE ---------- */
+#panneau, #coords-curseur, #legende-ndvi, #fenetre-ndvi { /* la virgule applique le même style aux 4 éléments */
+    background: rgba(255,255,255,.96);                    /* fond blanc à 96 % d'opacité (légère transparence) */
+    border-radius: var(--rayon);                          /* coins arrondis */
+    box-shadow: var(--ombre);                             /* ombre portée */
+    font-size: 13px;                                      /* taille du texte */
+}
+#panneau {                                                /* panneau de gauche (liste + formulaire) */
+    position: absolute; top: 10px; left: 55px; z-index: 1000;   /* position absolue : 10 px du haut, 55 px de la gauche · z-index : au-dessus de la carte */
+    width: 240px; padding: 10px 12px; box-sizing: border-box;   /* largeur fixe · marge intérieure · le padding est inclus dans la largeur */
+    max-height: calc(100vh - 80px); overflow-y: auto;     /* hauteur max = écran moins 80 px · barre de défilement verticale si ça dépasse */
+}
+#panneau h1 { font-size: 16px; margin: 0 0 8px; padding-bottom: 6px; color: var(--vert); border-bottom: 2px solid var(--vert); }   /* taille du titre · marge 0 (haut/côtés) et 8 px dessous · 6 px d'espace avant le trait · texte vert · trait vert de 2 px dessous */
+
+/* ---------- BOUTONS ---------- */
+button {                                                  /* tous les boutons */
+    font: inherit; font-size: 13px; cursor: pointer;     /* hérite de la police de la page · taille 13 px · main au survol */
+    padding: 4px 10px; margin: 2px 2px 2px 0;             /* marge intérieure (haut/bas 4, côtés 10) · petite marge extérieure (haut, droite, bas, gauche) */
+    background: #fff; color: var(--vert);                 /* fond blanc · texte vert */
+    border: 1px solid var(--vert); border-radius: var(--rayon);   /* contour vert de 1 px · coins arrondis */
+}
+button:hover { background: var(--vert-clair); }           /* :hover = souris dessus -> fond vert clair */
+#btn-nouvelle, #btn-aller, #n-btn, #form-parcelle button[type="submit"] { background: var(--vert); color: #fff; }   /* boutons principaux : fond vert, texte blanc (button[type="submit"] = bouton d'envoi du formulaire) */
+#btn-nouvelle:hover, #btn-aller:hover, #n-btn:hover, #form-parcelle button[type="submit"]:hover { background: var(--vert-fonce); }   /* au survol : vert plus foncé */
+#btn-nouvelle { display: block; width: 100%; margin: 8px 0 0; }   /* display block : sur sa propre ligne · width 100 % : pleine largeur · marge de 8 px au-dessus seulement */
+
+/* ---------- CHAMPS DE SAISIE ---------- */
+input, select { font: inherit; font-size: 13px; padding: 3px 6px; border: 1px solid var(--bordure); border-radius: 4px; background: #fff; }   /* police de la page · taille 13 px · marge intérieure · bordure grise fine · coins légèrement arrondis · fond blanc */
+input:focus, select:focus { outline: 2px solid var(--vert); }     /* :focus = champ actif -> contour vert de 2 px */
+input[readonly] { background: #f1f1f1; color: var(--gris); }      /* champ en lecture seule : fond gris clair, texte gris */
+
+/* ---------- FORMULAIRES DE LA CARTE ---------- */
+#panneau fieldset { margin: 8px 0 0; padding: 6px 8px; border: 1px solid var(--bordure); border-radius: var(--rayon); }   /* fieldset = cadre autour d'un groupe de champs : 8 px au-dessus · marge intérieure · bordure grise · coins arrondis */
+#panneau legend { font-size: 13px; font-weight: 600; color: var(--vert); padding: 0 4px; }   /* legend = titre du cadre : taille · semi-gras · vert · 4 px d'espace de chaque côté */
+.erreur { color: var(--erreur); font-size: 12px; }        /* texte d'erreur : rouge, petit */
+#f-msg { color: var(--erreur) !important; font-size: 12px; margin: 4px 0 0; }   /* message du formulaire : rouge imposé · petit · 4 px au-dessus */
+#form-parcelle { margin-top: 8px; padding-top: 4px; border-top: 1px dashed var(--bordure); }   /* formulaire de parcelle : 8 px au-dessus · 4 px d'espace intérieur en haut · trait pointillé en haut */
+#form-parcelle label { display: block; margin-top: 6px; font-weight: 600; }     /* libellés : un par ligne · 6 px au-dessus · semi-gras */
+#form-parcelle input, #form-parcelle select { display: block; width: 100%; box-sizing: border-box; margin-top: 2px; }   /* champs : un par ligne · pleine largeur (padding inclus) · 2 px sous le libellé */
+#form-parcelle button { margin-top: 8px; }                /* boutons du formulaire : 8 px au-dessus */
+
+/* ---------- LISTE DES PARCELLES ---------- */
+#filtre-parcelles { width: 100%; box-sizing: border-box; }       /* champ de recherche : pleine largeur, padding inclus */
+#liste-parcelles { list-style: none; margin: 6px 0 0; padding: 0; max-height: 170px; overflow-y: auto; }   /* liste sans puces · 6 px au-dessus · pas de retrait · hauteur max 170 px avec défilement */
+#liste-parcelles li { padding: 4px 6px; cursor: pointer; border-bottom: 1px solid #eee; border-left: 3px solid transparent; }   /* chaque ligne : espace intérieur · main au survol · séparateur gris clair · bord gauche invisible (réservé pour le survol) */
+#liste-parcelles li:hover { background: var(--vert-clair); border-left-color: var(--vert); }   /* survol : fond vert clair + bord gauche devient vert */
+
+/* ---------- COORDONNÉES, MODE SÉLECTION ---------- */
+#coords-curseur { position: absolute; bottom: 24px; left: 10px; z-index: 1000; padding: 3px 8px; font-size: 12px; }   /* coordonnées du curseur : en bas à gauche (24 px du bas, 10 px de la gauche) · au-dessus de la carte · espace intérieur · petit texte */
+.mode-selection, .mode-selection .leaflet-interactive { cursor: crosshair !important; }   /* en mode sélection (sur la carte et ses objets cliquables) : curseur en croix */
+
+/* ---------- FENÊTRE NDVI (déplaçable) ---------- */
+#fenetre-ndvi { position: fixed; top: 90px; right: 40px; width: 360px; height: 420px; z-index: 2000; border: 1px solid var(--vert); display: flex; flex-direction: column; }   /* fixe à l'écran : 90 px du haut, 40 px de la droite · 360 x 420 px · au-dessus de tout · bordure verte · flex en colonne : titre au-dessus, contenu dessous */
+#fenetre-entete {                                         /* barre de titre : on la saisit pour déplacer la fenêtre */
+    background: var(--vert); color: #fff; padding: 6px 10px; font-weight: 600;   /* fond vert · texte blanc · espace intérieur · semi-gras */
+    cursor: move; user-select: none;                      /* curseur « déplacer » · empêche la sélection du texte pendant le glissement */
+    display: flex; justify-content: space-between; align-items: center;   /* flex : titre à gauche, croix à droite · centrés verticalement */
+    border-radius: var(--rayon) var(--rayon) 0 0;         /* coins arrondis en haut seulement */
+}
+#fenetre-fermer { background: none; border: 0; color: #fff; font-size: 20px; padding: 0 4px; margin: 0; }   /* croix de fermeture : sans fond ni bordure · blanche · grande · peu d'espace autour */
+#fenetre-fermer:hover { background: none; opacity: .75; } /* survol : pas de fond vert clair, légère transparence */
+#fenetre-iframe { flex: 1; border: 0; border-radius: 0 0 var(--rayon) var(--rayon); }   /* flex 1 : remplit l'espace restant · sans bordure · coins arrondis en bas seulement */
+
+/* ---------- PAGE NDVI (affichée dans la fenêtre) ---------- */
+.page-ndvi { font-family: var(--police); padding: 12px; color: var(--texte); font-size: 13px; }   /* page : police commune · marge intérieure de 12 px · couleur et taille du texte */
+.page-ndvi label { display: block; margin-top: 8px; font-weight: 600; }   /* libellés : un par ligne · 8 px au-dessus · semi-gras */
+.page-ndvi input { display: block; width: 100%; box-sizing: border-box; margin-top: 2px; }   /* champs : un par ligne · pleine largeur · 2 px sous le libellé */
+.page-ndvi button { margin-top: 12px; }                   /* bouton : 12 px au-dessus */
+.page-ndvi #n-resultat { margin-top: 12px; padding: 8px; background: var(--vert-clair); border-left: 3px solid var(--vert); border-radius: 4px; }   /* zone de résultat : 12 px au-dessus · espace intérieur · fond vert clair · trait vert à gauche · coins arrondis */
+.page-ndvi #n-resultat p { margin: 4px 0; }               /* paragraphes du résultat : 4 px en haut et en bas, 0 sur les côtés */
+
+/* ---------- LÉGENDE NDVI ---------- */
+#legende-ndvi { position: absolute; bottom: 40px; right: 10px; z-index: 1000; padding: 6px 10px; width: 150px; font-size: 12px; font-weight: 600; }   /* en bas à droite (40 px du bas, 10 px de la droite) · au-dessus de la carte · espace intérieur · 150 px de large · petit texte semi-gras */
+.barre-ndvi {                                             /* barre de dégradé */
+    height: 10px; margin: 4px 0 2px; border-radius: 2px;  /* 10 px de haut · 4 px au-dessus et 2 px dessous · coins à peine arrondis */
+    background: linear-gradient(to right, #a50026, #f46d43, #fee08b, #a6d96a, #1a9850, #006837);   /* dégradé de gauche à droite : rouge -> vert foncé (mêmes couleurs que PALETTE_NDVI dans app.py) */
+}
+.grad-ndvi { display: flex; justify-content: space-between; font-weight: 400; }   /* graduations : alignées en ligne, réparties sur toute la largeur · texte normal (non gras) */
+
+/* ---------- LEAFLET (contrôles et popups) ---------- */
+.leaflet-control-layers, .leaflet-bar { border: 0 !important; border-radius: var(--rayon) !important; box-shadow: var(--ombre) !important; }   /* contrôles de la carte : sans bordure, coins arrondis, ombre (!important pour écraser le style de Leaflet) */
+.leaflet-control-layers { padding: 4px 8px; font-size: 13px; font-family: var(--police); }   /* menu des couches : espace intérieur · taille et police de l'application */
+.leaflet-popup-content-wrapper { border-radius: var(--rayon); box-shadow: var(--ombre); font-family: var(--police); font-size: 13px; }   /* bulles d'information : coins arrondis · ombre · police et taille de l'application */
+
+/* ---------- SÉLECTION DE PARCELLES ---------- */
+#bloc-liste { margin: 4px 0 6px; padding: 6px; border: 1px solid var(--bordure); border-radius: var(--rayon); background: var(--vert-clair); }   /* encadré de la liste : marges haut 4 / bas 6 · espace intérieur · bordure grise · coins arrondis · fond vert clair */
+#nb-parcelles-txt { font-size: 11px; color: var(--gris); margin-top: 4px; }       /* compteur de parcelles : très petit, gris, 4 px au-dessus */
+#bloc-selection label { display: block; margin-top: 4px; }    /* libellés : un par ligne, 4 px au-dessus */
+#bloc-selection select { width: 100%; box-sizing: border-box; margin-top: 2px; }  /* listes déroulantes : pleine largeur, 2 px sous le libellé */
+#bloc-selection button { margin-top: 8px; }               /* bouton : 8 px au-dessus */
