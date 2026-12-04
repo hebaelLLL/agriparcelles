@@ -115,3 +115,13 @@ input[readonly] { background: #f1f1f1; color: var(--gris); }      /* champ en le
 #bloc-selection label { display: block; margin-top: 4px; }    /* libellés : un par ligne, 4 px au-dessus */
 #bloc-selection select { width: 100%; box-sizing: border-box; margin-top: 2px; }  /* listes déroulantes : pleine largeur, 2 px sous le libellé */
 #bloc-selection button { margin-top: 8px; }               /* bouton : 8 px au-dessus */
+
+
+/* ---------- Résultats géostatistiques (F7) ---------- */
+#btn-geostat { display: block; width: 100%; margin-top: 8px; background: var(--vert); color: #fff; } /* Bouton de chargement pleine largeur */
+#btn-geostat:hover { background: var(--vert-fonce); } /* Assombrit le bouton au survol */
+#legende-geostat, #info-geostat { position: absolute; z-index: 1000; background: rgba(255,255,255,.96); border-radius: var(--rayon); box-shadow: var(--ombre); padding: 8px 10px; font-size: 12px; } /* Panneaux au-dessus de la carte */
+#legende-geostat { right: 10px; bottom: 40px; width: 210px; } /* Légende en bas à droite */
+#info-geostat { left: 10px; bottom: 58px; max-width: 250px; } /* Valeurs du clic en bas à gauche */
+.geostat-gradient { height: 12px; margin: 5px 0 3px; border-radius: 2px; } /* Barre de couleurs de la légende */
+.geostat-graduations { display: flex; justify-content: space-between; color: var(--gris); font-weight: 400; } /* Aligne min, médiane et max */

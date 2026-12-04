@@ -18,6 +18,7 @@
     <h1>AgriParcelles</h1> <!-- Titre de l'application -->
     <button id="btn-maroc">Vue Maroc</button> <!-- Recentre la carte sur le Maroc (carte.js) -->
     <button id="btn-zone">Vue zone</button> <!-- Zoome sur la zone d'étude Doukkala (carte.js) -->
+    <button id="btn-geostat">Charger les résultats géostatistiques</button> <!-- Charge les rasters et ajoute leurs couches au contrôle Leaflet -->
     <fieldset id="bloc-selection"> <!-- Groupe : sélection d'une parcelle -->
       <legend>Sélectionner une parcelle</legend> <!-- Titre du groupe -->
       <label for="select-parcelle">Parcelle :</label> <!-- Label lié à la liste ci-dessous (for = id) : un clic dessus active la liste -->
@@ -71,6 +72,8 @@
   </div> <!-- Fin du panneau de contrôle -->
 
   <div id="coords-curseur">Lat : — | Lon : —</div> <!-- Affiche les coordonnées sous le curseur (mis à jour par carte.js) -->
+  <div id="info-geostat" hidden></div> <!-- Valeurs des rasters au point cliqué -->
+  <div id="legende-geostat" hidden></div> <!-- Échelle de couleurs de la couche visible -->
   <div id="legende-ndvi" hidden> <!-- Légende NDVI, masquée jusqu'à l'affichage d'une image NDVI -->
     NDVI <!-- Titre de la légende -->
     <div class="barre-ndvi"></div> <!-- Barre de dégradé de couleurs (définie en CSS) -->
@@ -78,8 +81,12 @@
   </div> <!-- Fin de la légende -->
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script> <!-- Charge Leaflet : crée l'objet global "L" -->
-  <script src="https://unpkg.com/@geoman-io/leaflet-geoman-free@2.17.0/dist/leaflet-geoman.min.js"></script> <!-- Charge Geoman : ajoute map.pm (doit venir après Leaflet) -->
-  <script src="{{ url_for('static', filename='js/carte.js') }}"></script> <!-- 1er : crée map, fonds, coucheParcelles, coucheZone, controleCouches, selectZone -->
+  <script src="https://unpkg.com/@geoman-io/leaflet-geoman-free@2.17.0/dist/leaflet-geoman.min.js"></script>
+  <script src="https://unpkg.com/proj4@2.12.1/dist/proj4.js"></script> <!-- Transforme les coordonnées entre les projections -->
+  <script src="https://unpkg.com/georaster@1.6.0/dist/georaster.browser.bundle.min.js"></script> <!-- Décode les GeoTIFF dans le navigateur -->
+  <script src="https://unpkg.com/georaster-layer-for-leaflet@3.10.0/dist/georaster-layer-for-leaflet.min.js"></script> <!-- Ajoute les rasters à Leaflet -->
+  <script src="{{ url_for('static', filename='js/carte.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/geostatistiques.js') }}"></script> <!-- F7 : utilise map et controleCouches initialisés par carte.js -->
   <script src="{{ url_for('static', filename='js/coords.js') }}"></script> <!-- Recherche par coordonnées (utilise map et les fonds) -->
   <script src="{{ url_for('static', filename='js/digitalisation.js') }}"></script> <!-- Dessin de nouvelles parcelles (utilise coucheZone, selectZone, coucheParcelles) -->
   <script src="{{ url_for('static', filename='js/selection.js') }}"></script> <!-- Mode sélection et fenêtre NDVI : définit parcelleSelectionnee et ouvrirFenetreNdvi -->
