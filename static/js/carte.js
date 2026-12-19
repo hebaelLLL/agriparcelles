@@ -44,7 +44,8 @@ function htmlPopup(p) {                // Fonction qui construit le contenu HTML
   return `<b>Parcelle ${p.num_parcelle}</b><br>   
     Agriculteur : ${p.agriculteur}<br>             
     Culture : ${p.culture}<br>                     
-    Superficie : ${Number(p.superficie_ha).toFixed(2)} ha<br>  
+    Superficie : ${Number(p.superficie_ha).toFixed(2)} ha<br>
+    ${p.temperature_observee_c != null && Number.isFinite(Number(p.temperature_observee_c)) ? `Température observée (MODIS) : ${Number(p.temperature_observee_c).toFixed(2)} °C<br>` : ""}
     Production : ${p.production_t} t<br>           
     Saisie : ${p.date_saisie}<br>                  
     <button class="btn-modifier">Modifier</button>  

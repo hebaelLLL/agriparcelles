@@ -19,6 +19,17 @@
     <button id="btn-maroc">Vue Maroc</button> <!-- Recentre la carte sur le Maroc (carte.js) -->
     <button id="btn-zone">Vue zone</button> <!-- Zoome sur la zone d'étude Doukkala (carte.js) -->
     <button id="btn-geostat">Charger les résultats géostatistiques</button> <!-- Charge les rasters et ajoute leurs couches au contrôle Leaflet -->
+    <details id="resume-geostat">
+      <summary>Résumé statistique</summary>
+      <div class="resume-stat-contenu">
+        <p><strong>Données observées</strong><br>100 parcelles · moyenne 26,19 °C · écart-type 1,11 °C</p>
+        <p><strong>Modèle retenu</strong><br>Krigeage ordinaire gaussien anisotrope</p>
+        <p><strong>Validation croisée</strong><br>MAE 0,527 °C · RMSE 0,712 °C · RMSSE 1,16</p>
+        <p><strong>Plages des rasters</strong><br>Température : 21,86–27,98 °C<br>Erreur standard : 0,22–0,93 °C</p>
+        <small>MAE, RMSE et RMSSE sont des indicateurs de validation croisée. Les plages décrivent les valeurs des rasters.</small>
+      </div>
+    </details>
+    <a id="btn-export-shp" class="bouton-export" href="/api/parcelles/export-shp">Exporter les parcelles (Shapefile)</a>
     <fieldset id="bloc-selection"> <!-- Groupe : sélection d'une parcelle -->
       <legend>Sélectionner une parcelle</legend> <!-- Titre du groupe -->
       <label for="select-parcelle">Parcelle :</label> <!-- Label lié à la liste ci-dessous (for = id) : un clic dessus active la liste -->

@@ -125,3 +125,12 @@ input[readonly] { background: #f1f1f1; color: var(--gris); }      /* champ en le
 #info-geostat { left: 10px; bottom: 58px; max-width: 250px; } /* Valeurs du clic en bas à gauche */
 .geostat-gradient { height: 12px; margin: 5px 0 3px; border-radius: 2px; } /* Barre de couleurs de la légende */
 .geostat-graduations { display: flex; justify-content: space-between; color: var(--gris); font-weight: 400; } /* Aligne min, médiane et max */
+
+
+/* ---------- Résumé statistique et export Shapefile ---------- */
+#resume-geostat { margin-top: 8px; border: 1px solid var(--bordure); border-radius: var(--rayon); background: #f8fbf7; padding: 7px 9px; font-size: 12px; }
+#resume-geostat summary { color: var(--vert); font-weight: 600; cursor: pointer; }
+.resume-stat-contenu p { margin: 8px 0; line-height: 1.35; }
+.resume-stat-contenu small { display: block; color: var(--gris); line-height: 1.35; }
+.bouton-export { display: block; margin-top: 7px; padding: 6px 8px; border: 1px solid var(--vert); border-radius: var(--rayon); color: var(--vert); text-align: center; text-decoration: none; font-size: 12px; }
+.bouton-export:hover { background: var(--vert-clair); }

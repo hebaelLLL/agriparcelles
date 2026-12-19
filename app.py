@@ -1,4 +1,7 @@
 import base64                      # encode le PNG (octets) en texte pour l'envoyer au navigateur
+import csv                          # lecture du fichier des températures par parcelle
+import io                           # fichiers temporaires en mémoire pour le ZIP Shapefile
+import zipfile                      # empaquette les composants du Shapefile
 import datetime as dt              # manipulation des dates, abrégé en "dt"
 import json                        # conversion texte JSON <-> dict/list Python
 import os                          # chemins de fichiers et variables d'environnement
@@ -8,7 +11,7 @@ from functools import lru_cache    # mémorise le résultat d'une fonction (util
 import ee                          # API Google Earth Engine
 import requests                    # requêtes HTTP (téléchargement de l'image NDVI)
 from dotenv import load_dotenv     # lit le fichier .env
-from flask import Flask, jsonify, render_template, request   # framework web
+from flask import Flask, jsonify, render_template, request, send_file   # framework web et téléchargement
 from werkzeug.exceptions import HTTPException                # erreurs HTTP standard (404, 405...)
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))        # dossier contenant ce script
@@ -80,11 +83,30 @@ def sql(requete, params=(), ecriture=False):
         conn.close()                                         # ferme la connexion dans tous les cas
 
 
+@lru_cache(maxsize=1)
+def temperatures_parcelles():
+    """Charge une fois les températures MODIS agrégées par identifiant p1...p100."""
+    chemin = os.path.join(BASE_DIR, "excel-base", "base_parcelles_geostat.csv")
+    temperatures = {}
+    try:
+        with open(chemin, encoding="utf-8-sig", newline="") as fichier:
+            for ligne in csv.DictReader(fichier, delimiter=";"):
+                identifiant = (ligne.get("ID") or "").strip().upper()
+                valeur = (ligne.get("Temp_moyenne_C") or "").strip().replace(",", ".")
+                if identifiant and valeur:
+                    temperatures[identifiant] = float(valeur)
+    except (OSError, ValueError) as e:
+        app.logger.warning("Températures par parcelle indisponibles : %s", e)
+    return temperatures
+
+
 def feature(row):
     props = {k: row[k] for k in row.keys() if k != "geojson"}   # toutes les colonnes sauf la géométrie
+    temp = temperatures_parcelles().get(str(props.get("num_parcelle", "")).strip().upper())
+    props["temperature_observee_c"] = temp                    # valeur MODIS moyenne associée à l'identifiant pN
     return {"type": "Feature",                               # objet GeoJSON de type Feature
             "geometry": json.loads(row["geojson"]),          # texte GeoJSON -> dict Python
-            "properties": props}                             # attributs de la parcelle
+            "properties": props}                             # attributs de la parcelle et température observée
 
 
 def parcelle(pid):
@@ -163,6 +185,55 @@ def liste_parcelles():
 @app.route("/api/superficie", methods=["POST"])              # POST : calcule la superficie d'un polygone dessiné
 def calcul_superficie():
     return jsonify(superficie_ha=valider_geom(request.get_json(silent=True) or {})[1])   # [1] = superficie
+
+
+@app.route("/api/parcelles/export-shp", methods=["GET"])
+def exporter_shapefile():
+    """Télécharge les parcelles et leurs attributs dans un Shapefile WGS84 compressé."""
+    try:
+        import shapefile
+    except ImportError as e:
+        raise Erreur("Dépendance pyshp absente : installez les dépendances de requirements.txt.", 503) from e
+
+    rows = sql(f"SELECT {COLONNES} FROM parcelles ORDER BY id")
+    shp, shx, dbf = io.BytesIO(), io.BytesIO(), io.BytesIO()
+    writer = shapefile.Writer(shp=shp, shx=shx, dbf=dbf,
+                              shapeType=shapefile.POLYGON, encoding="utf-8")
+    writer.field("NUM_PARC", "C", size=40)
+    writer.field("AGRICULTE", "C", size=80)
+    writer.field("CULTURE", "C", size=40)
+    writer.field("SURF_HA", "N", size=18, decimal=4)
+    writer.field("PROD_T", "N", size=18, decimal=4)
+    writer.field("TEMP_C", "N", size=10, decimal=2)
+    writer.field("DATE_SAIS", "C", size=24)
+
+    temperatures = temperatures_parcelles()
+    for row in rows:
+        geom = json.loads(row["geojson"])
+        if geom["type"] != "Polygon":
+            raise Erreur(f"Géométrie non prise en charge pour la parcelle {row['num_parcelle']}.")
+        rings = [list(ring) for ring in geom["coordinates"]]
+        for index, ring in enumerate(rings):
+            area2 = sum(ring[i][0] * ring[i + 1][1] - ring[i + 1][0] * ring[i][1]
+                        for i in range(len(ring) - 1))
+            if (index == 0 and area2 > 0) or (index > 0 and area2 < 0):
+                rings[index] = list(reversed(ring))
+        writer.poly(rings)                                    # sens des anneaux conforme au format Shapefile
+        temp = temperatures.get(str(row["num_parcelle"]).strip().upper())
+        writer.record(row["num_parcelle"], row["agriculteur"], row["culture"],
+                      row["superficie_ha"], row["production_t"], temp, row["date_saisie"] or "")
+    writer.close()
+
+    archive = io.BytesIO()
+    with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr("agriparcelles.shp", shp.getvalue())
+        zf.writestr("agriparcelles.shx", shx.getvalue())
+        zf.writestr("agriparcelles.dbf", dbf.getvalue())
+        zf.writestr("agriparcelles.prj", 'GEOGCS["GCS_WGS_1984",DATUM["D_WGS_1984",SPHEROID["WGS_1984",6378137.0,298.257223563]],PRIMEM["Greenwich",0.0],UNIT["Degree",0.0174532925199433]]')
+        zf.writestr("agriparcelles.cpg", "UTF-8")
+    archive.seek(0)
+    return send_file(archive, mimetype="application/zip", as_attachment=True,
+                     download_name="agriparcelles_shapefile.zip")
 
 
 @app.route("/api/parcelles", methods=["POST"])               # POST : crée une parcelle

@@ -1,85 +1,89 @@
-let modeSelection = false;                        // true quand le mode "Choisir sur la carte" est actif
-let parcelleSelectionnee = null;                  // Parcelle actuellement en surbrillance (null = aucune) ; utilisée aussi dans le fichier de la liste déroulante
-const btnSelection = document.getElementById("btn-selection"); // Bouton qui active/désactive le mode
+// Script de la page /ndvi (affichée dans la fenêtre flottante de la carte).
+// Remplace static/js/ndvi.js : l'ancien fichier était une copie de selection.js.
 
-function deselectionner() {                       // Rend son style d'origine à la parcelle sélectionnée (évite de répéter ce bloc 2 fois)
-  if (!parcelleSelectionnee) return;              // Rien de sélectionné : rien à faire
-  coucheParcelles.resetStyle(parcelleSelectionnee); // Remet le style jaune d'origine
-  parcelleSelectionnee = null;                    // Oublie la sélection
+const params = new URLSearchParams(location.search);       // lit ?num=... dans l'URL
+const num = params.get("num") || "";                       // numéro de la parcelle choisie
+
+const form = document.getElementById("form-ndvi");
+const champNum = document.getElementById("n-num");
+const champDebut = document.getElementById("n-debut");
+const champFin = document.getElementById("n-fin");
+const bouton = document.getElementById("n-btn");
+const chargement = document.getElementById("n-chargement");
+const erreur = document.getElementById("n-erreur");
+const blocResultat = document.getElementById("n-resultat");
+const blocCourbe = document.getElementById("n-courbe");
+
+champNum.value = num;
+
+// Dates par défaut : les 3 derniers mois (fin = hier pour éviter "date future")
+function isoDate(d) { return d.toISOString().slice(0, 10); }
+const hier = new Date(Date.now() - 86400000);
+const il3Mois = new Date(Date.now() - 90 * 86400000);
+champFin.value = isoDate(hier);
+champDebut.value = isoDate(il3Mois);
+
+function interpretation(v) {                               // texte selon la valeur du NDVI
+  if (v < 0.1) return "Sol nu, eau ou surface minérale";
+  if (v < 0.2) return "Végétation très faible ou sol presque nu";
+  if (v < 0.4) return "Végétation clairsemée ou début de cycle";
+  if (v < 0.6) return "Végétation moyenne à bonne";
+  return "Végétation dense et vigoureuse";
 }
 
-btnSelection.addEventListener("click", () => {    // Clic sur le bouton de mode
-  modeSelection = !modeSelection;                 // Inverse l'état (actif <-> inactif)
-  map.getContainer().classList.toggle("mode-selection", modeSelection); // Ajoute/retire la classe CSS (ex. curseur en croix)
-  btnSelection.textContent = modeSelection ? "Quitter le mode carte" : "Choisir sur la carte"; // Adapte le texte du bouton
-  if (modeSelection) map.pm.disableDraw();        // Entrer en mode sélection annule un dessin en cours (Geoman)
-});
+let graphique = null;                                      // instance Chart.js (pour la détruire avant d'en refaire une)
 
-coucheParcelles.on("click", (e) => {              // Clic sur une parcelle ; e.layer = la parcelle cliquée
-  if (!modeSelection) return;                     // Hors mode sélection : on laisse le popup normal s'ouvrir
-  map.closePopup();                               // pas de popup en mode sélection
+function tracerCourbe(serie) {
+  if (graphique) graphique.destroy();
+  if (!serie || serie.length === 0) { blocCourbe.hidden = true; return; }
+  blocCourbe.hidden = false;
+  graphique = new Chart(document.getElementById("ndviChart"), {
+    type: "line",
+    data: {
+      labels: serie.map(s => s.date),
+      datasets: [
+        { label: "Max",   data: serie.map(s => s.max), borderColor: "#1a9850", pointRadius: 2, tension: 0.2 },
+        { label: "Moyen", data: serie.map(s => s.moy), borderColor: "#2b5e2b", borderWidth: 3, pointRadius: 3, tension: 0.2 },
+        { label: "Min",   data: serie.map(s => s.min), borderColor: "#f46d43", pointRadius: 2, tension: 0.2 }
+      ]
+    },
+    options: {
+      responsive: true,
+      scales: { y: { min: -0.2, max: 1, title: { display: true, text: "NDVI" } } },
+      plugins: { legend: { position: "bottom" } }
+    }
+  });
+}
 
-  deselectionner();                               // Retire la surbrillance de l'ancienne sélection
-  parcelleSelectionnee = e.layer;                 // Mémorise la nouvelle parcelle
-  parcelleSelectionnee.setStyle({ color: "#ff2d2d", weight: 4, fillOpacity: 0.4 }); // Surbrillance : contour rouge épais, remplissage plus opaque
-  parcelleSelectionnee.bringToFront();            // La place au-dessus des autres polygones
+form.addEventListener("submit", async (e) => {
+  e.preventDefault();                                      // empêche le rechargement de la page
+  erreur.textContent = "";
+  blocResultat.hidden = true;
+  blocCourbe.hidden = true;
+  chargement.hidden = false;
+  bouton.disabled = true;
 
-  ouvrirFenetreNdvi(e.layer.feature.properties.num_parcelle); // Ouvre la fenêtre NDVI pour cette parcelle
-});
+  try {
+    const url = "/api/ndvi?num=" + encodeURIComponent(num) +
+                "&debut=" + champDebut.value + "&fin=" + champFin.value;
+    const r = await fetch(url);
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.erreur || "Erreur serveur");
 
-// ---------- Fenêtre flottante déplaçable ----------
-function ouvrirFenetreNdvi(num) {                 // Ouvre (ou réutilise) la fenêtre flottante pour la parcelle num
-  let f = document.getElementById("fenetre-ndvi"); // Cherche si la fenêtre existe déjà
-  if (!f) {                                       // Première ouverture : on la crée
-    f = document.createElement("div");            // Crée le conteneur
-    f.id = "fenetre-ndvi";                        // Identifiant (sert au CSS et à la recherche ci-dessus)
-    f.innerHTML = `
-      <div id="fenetre-entete"><span id="fenetre-titre"></span>
-        <button id="fenetre-fermer" title="Fermer">×</button></div>
-      <iframe id="fenetre-iframe"></iframe>`;     // Contenu : en-tête (titre + bouton fermer) et iframe qui chargera la page /ndvi
-    document.body.appendChild(f);                 // Ajoute la fenêtre à la page
+    document.getElementById("r-ndvi").textContent = data.ndvi_moyen;
+    document.getElementById("r-nb").textContent = data.nb_images;
+    document.getElementById("r-interp").textContent = interpretation(data.ndvi_moyen);
+    blocResultat.hidden = false;
+    tracerCourbe(data.serie);
 
-    document.getElementById("fenetre-fermer").addEventListener("click", () => { // Clic sur le "×"
-      f.hidden = true;                            // Masque la fenêtre (sans la supprimer, pour la réutiliser)
-      deselectionner();                           // Retire la surbrillance de la parcelle
-    });
-
-    // déplacement par glisser-déposer sur l'en-tête
-    const entete = document.getElementById("fenetre-entete"); // Zone de saisie pour déplacer la fenêtre
-    let dx = 0, dy = 0, glisse = false;           // dx, dy = écart entre la souris et le coin de la fenêtre ; glisse = déplacement en cours
-    entete.addEventListener("mousedown", (ev) => { // Bouton de souris enfoncé sur l'en-tête
-      if (ev.target.id === "fenetre-fermer") return; // Clic sur "×" : ce n'est pas un déplacement
-      glisse = true;                              // Démarre le déplacement
-      dx = ev.clientX - f.offsetLeft;             // Écart horizontal souris / bord gauche de la fenêtre
-      dy = ev.clientY - f.offsetTop;              // Écart vertical souris / bord haut de la fenêtre
-      ev.preventDefault();                        // Évite la sélection de texte pendant le glissement
-    });
-    document.addEventListener("mousemove", (ev) => { // Mouvement de souris sur toute la page (pas seulement l'en-tête)
-      if (!glisse) return;                        // Pas de déplacement en cours : on ignore
-      f.style.left = (ev.clientX - dx) + "px";    // Nouvelle position horizontale (en gardant l'écart initial)
-      f.style.top = (ev.clientY - dy) + "px";     // Nouvelle position verticale
-    });
-    document.addEventListener("mouseup", () => { glisse = false; }); // Bouton relâché : fin du déplacement
+    // Affiche l'image NDVI sur la carte principale (la page est dans une iframe)
+    if (data.image_png && data.bornes && window.parent && window.parent.afficherNdviCarte) {
+      window.parent.afficherNdviCarte(data.image_png, data.bornes, num);
+    }
+  } catch (err) {
+    erreur.textContent = err.message;
+  } finally {
+    chargement.hidden = true;
+    bouton.disabled = false;
   }
-  document.getElementById("fenetre-titre").textContent = "NDVI : parcelle " + num; // Titre avec le numéro de parcelle
-  document.getElementById("fenetre-iframe").src = "/ndvi?num=" + encodeURIComponent(num); // Charge la page NDVI (fichier précédent) pour cette parcelle
-  f.hidden = false;                               // Affiche la fenêtre (utile si elle avait été fermée)
-}
-// ---------- Carte NDVI détaillée (F6 optionnel) ----------
-map.createPane("paneNdvi");                       // Crée un "calque" Leaflet dédié à l'image NDVI
-map.getPane("paneNdvi").style.zIndex = 350;       // Ordre d'empilement : 350 est sous les polygones (400) : l'image reste en dessous des parcelles
-let coucheNdvi = null;                            // Image NDVI actuellement affichée
-const legendeNdvi = document.getElementById("legende-ndvi"); // Légende des couleurs NDVI
-
-function afficherNdviCarte(urlImage, bornes, num) { // Appelée par la page /ndvi (via window.parent) avec l'image PNG, son emprise et le n° de parcelle
-  if (coucheNdvi) { controleCouches.removeLayer(coucheNdvi); map.removeLayer(coucheNdvi); } // Retire l'ancienne image du menu des couches et de la carte
-  coucheNdvi = L.imageOverlay(urlImage, bornes, { pane: "paneNdvi", opacity: 0.9 }).addTo(map); // Superpose l'image sur l'emprise donnée, légèrement transparente
-  controleCouches.addOverlay(coucheNdvi, "NDVI parcelle " + num); // Ajoute la couche au menu des couches
-  legendeNdvi.hidden = false;                     // Affiche la légende
-  if (parcelleSelectionnee) parcelleSelectionnee.setStyle({ fillOpacity: 0 }); // Rend la parcelle transparente pour voir l'image dessous (contour conservé)
-  map.fitBounds(bornes, { maxZoom: 18 });         // Zoome sur l'image sans dépasser le zoom 18
-}
-
-map.on("overlayadd overlayremove", (e) => {       // Un seul gestionnaire pour la coche et la décoche de la couche dans le menu
-  if (e.layer === coucheNdvi) legendeNdvi.hidden = e.type === "overlayremove"; // Légende masquée si la couche est retirée, visible si elle est ajoutée
 });
